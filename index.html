@@ -185,8 +185,7 @@
     <script src="https://cdn.jsdelivr.net/npm/gun/sea.js"></script>
     <script>
         // --- Gun Configuration ---
-        // Try different relays if one doesn't work well
-        const gun = Gun(['https://gun-relay.herokuapp.com/gun', 'https://gun-manhattan.herokuapp.com/gun']); 
+        const gun = Gun(['https://gun-relay.herokuapp.com/gun', 'https://gun-manhattan.herokuapp.com/gun']);
         const blogNode = gun.get('helli5_v10_blog');
         const chatNode = gun.get('helli5_v10_chat');
 
@@ -197,7 +196,6 @@
 
         function isRateLimited() {
             const now = Date.now();
-            // Remove timestamps older than the time window
             lastMessageTimes = lastMessageTimes.filter(time => now - time < TIME_WINDOW);
             return lastMessageTimes.length >= MAX_MESSAGES;
         }
@@ -215,9 +213,10 @@
             const text = chatMsgInput.value.trim();
 
             if (text) {
+                // Use 'set' to add new messages. Gun automatically handles unique IDs.
                 chatNode.set({ name: name, text: text, time: Date.now() });
-                chatMsgInput.value = ''; // Clear input after sending
-                lastMessageTimes.push(Date.now()); // Record message time
+                chatMsgInput.value = '';
+                lastMessageTimes.push(Date.now());
             }
         }
 
@@ -225,16 +224,15 @@
         const adminPanel = document.getElementById('admin-panel');
         const adminPasswordInput = document.getElementById('admin-password');
         const adminLoginArea = document.getElementById('admin-login-area');
-        const ADMIN_PASS = "helli5admin"; // رمز عبور ادمین
+        const ADMIN_PASS = "helli5admin";
 
         function checkAdminPassword() {
             if (adminPasswordInput.value === ADMIN_PASS) {
-                adminPanel.style.display = 'block'; // Show admin panel
-                adminLoginArea.style.display = 'none'; // Hide login fields
+                adminPanel.style.display = 'block';
+                adminLoginArea.style.display = 'none';
                 alert("ورود ادمین موفقیت آمیز بود!");
             } else {
                 alert("رمز عبور اشتباه است. دسترسی غیرمجاز شناسایی شد!");
-                // Optional: Implement more robust security, like a temporary ban
             }
         }
 
@@ -248,7 +246,7 @@
             if (title && content) {
                 blogNode.set({ title: title, content: content, time: Date.now() });
                 alert("پست وبلاگ با موفقیت منتشر شد!");
-                titleInput.value = ''; // Clear inputs
+                titleInput.value = '';
                 contentInput.value = '';
             } else {
                 alert("لطفا عنوان و محتوای مطلب را پر کنید.");
@@ -256,7 +254,8 @@
         }
 
         // --- Display Posts and Chat Messages ---
-        // Display blog posts
+
+        // Display blog posts - this part remains the same
         blogNode.map().once((post, id) => {
             if (post && post.title && post.content) {
                 const postsContainer = document.getElementById('posts-container');
@@ -267,21 +266,41 @@
                     <p>${post.content}</p>
                     <small>ارسال شده در: ${new Date(post.time).toLocaleString('fa-IR')}</small>
                 `;
-                postsContainer.prepend(postElement); // Add new posts at the top
+                postsContainer.prepend(postElement);
             }
         });
 
-        // Display chat messages
-        chatNode.map().once((message, id) => {
-            if (message && message.text) {
-                const chatBox = document.getElementById('chat-box');
-                const messageElement = document.createElement('div');
-                messageElement.className = 'message';
-                messageElement.innerHTML = `<b>${message.name}:</b> ${message.text} <small>(${new Date(message.time).toLocaleTimeString('fa-IR')})</small>`;
-                chatBox.appendChild(messageElement);
-                // Auto-scroll to the bottom
+        // Display chat messages - Modified part
+        const chatBox = document.getElementById('chat-box');
+        chatNode.map().on((message, id) => { // Use 'on' instead of 'once' for real-time updates
+            // Clear previous messages to avoid duplicates when 'on' triggers multiple times
+            // A more robust approach might involve tracking seen messages
+            chatBox.innerHTML = ''; // Clear the chat box before re-rendering
+
+            // Iterate through all messages currently in the chat node
+            gun.get('helli5_v10_chat').once(data => {
+                const messages = [];
+                for (const msgId in data) {
+                    if (data.hasOwnProperty(msgId) && msgId !== ' ' && data[msgId]) { // Ensure it's a message object and not metadata
+                        messages.push(data[msgId]);
+                    }
+                }
+                // Sort messages by time before displaying
+                messages.sort((a, b) => a.time - b.time);
+
+                messages.forEach(msg => {
+                    if (msg && msg.text) {
+                        const messageElement = document.createElement('div');
+                        messageElement.className = 'message';
+                        // Display name, default to 'ناشناس' if name is missing
+                        const senderName = msg.name && msg.name.trim() !== '' ? msg.name : 'ناشناس';
+                        messageElement.innerHTML = `<b>${senderName}:</b> ${msg.text} <small>(${new Date(msg.time).toLocaleTimeString('fa-IR')})</small>`;
+                        chatBox.appendChild(messageElement);
+                    }
+                });
+                // Auto-scroll to the bottom after updating
                 chatBox.scrollTop = chatBox.scrollHeight;
-            }
+            });
         });
     </script>
 </body>
