@@ -6,6 +6,7 @@
     <title>پلتفرم چت و وبلاگ حلی ۵</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
+        /* ... (بقیه استایل‌ها مثل قبل) ... */
         body {
             font-family: 'Arial', sans-serif;
             background-color: #f0f2f5;
@@ -178,28 +179,31 @@
         <p>ساخته شده با عشق برای بچه‌های حلی ۵ | میزبانی شده روی <a href="https://pages.github.com/" target="_blank" class="footer-link">GitHub Pages</a></p>
     </footer>
 
+    <!-- Gun.js core library -->
     <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+    <!-- Optional Gun.js modules for extended functionality -->
     <script src="https://cdn.jsdelivr.net/npm/gun/lib/path.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gun/lib/load.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gun/lib/then.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gun/sea.js"></script>
+    <!-- SEA.js is commented out to test without security module -->
+    <!-- <script src="https://cdn.jsdelivr.net/npm/gun/sea.js"></script> -->
+
     <script>
         // --- Gun Configuration ---
+        // Using a limited set of known public servers. If these fail, you might need to host your own.
         const gun = Gun([
             'https://gun-relay.herokuapp.com/gun',
             'https://gun-manhattan.herokuapp.com/gun',
-            // Adding a few more potential public relay servers
-            'https://relay.gun.eco/gun', // Alternative relay server
-            'https://gundb.herokuapp.com/gun', // Another example server
-            'https://gun-relay-demo.herokuapp.com/gun' // Demo relay
+            // 'https://relay.gun.eco/gun', // Disabled for now to simplify testing
+            // 'https://gundb.herokuapp.com/gun', // Disabled for now
+            // 'https://gun-relay-demo.herokuapp.com/gun' // Disabled for now
         ]);
 
         const blogNode = gun.get('helli5_v10_blog');
         const chatNode = gun.get('helli5_v10_chat');
 
         // --- Rate Limiting for Chat ---
-        // This part is commented out to ensure messaging is working first.
-        // Re-enable after confirming basic functionality.
+        // Temporarily disabled to ensure basic sending works.
         let lastMessageTimes = [];
         const MAX_MESSAGES = 3;
         const TIME_WINDOW = 10000; // 10 seconds
@@ -211,7 +215,7 @@
         }
 
         function sendChat() {
-            // Temporarily disabled rate limiting for testing purposes
+            // Re-enable rate limiting once messaging is confirmed working
             // if (isRateLimited()) {
             //     alert("کمی آرام‌تر، امیر! باید کمی صبر کنی تا دوباره پیام بدی.");
             //     return;
@@ -224,6 +228,7 @@
             const text = chatMsgInput.value.trim();
 
             if (text) {
+                // Using .set without SEA (security) for testing basic connectivity
                 chatNode.set({ name: name, text: text, time: Date.now() });
                 chatMsgInput.value = '';
                 // lastMessageTimes.push(Date.now()); // Re-enable if rate limiting is desired
@@ -236,7 +241,7 @@
         const adminPanel = document.getElementById('admin-panel');
         const adminPasswordInput = document.getElementById('admin-password');
         const adminLoginArea = document.getElementById('admin-login-area');
-        const ADMIN_PASS = "helli5admin"; // Consider using a more secure method for password handling in a real application
+        const ADMIN_PASS = "helli5admin";
 
         function checkAdminPassword() {
             if (adminPasswordInput.value === ADMIN_PASS) {
@@ -269,7 +274,7 @@
 
         // Blog Posts Display Logic
         const postsContainer = document.getElementById('posts-container');
-        let displayedPostIds = new Set(); // Track displayed post IDs
+        let displayedPostIds = new Set();
 
         function addPostElement(post, id) {
             if (!post || !post.title || !post.content || displayedPostIds.has(id)) {
@@ -302,10 +307,9 @@
             }
         });
 
-
         // Chat Messages Display Logic
         const chatBox = document.getElementById('chat-box');
-        let lastMessageId = null; // Track last displayed message ID
+        let lastMessageId = null;
 
         function addMessageElement(msg) {
              if (!msg || !msg.text) {
@@ -332,13 +336,13 @@
 
             messages.forEach(msg => {
                 addMessageElement(msg);
-                lastMessageId = msg.gunId; // Update after adding each message
+                lastMessageId = msg.gunId;
             });
         });
 
         // Listener for new messages
         chatNode.on((newData, key) => {
-            gun.get('helli5_v10_chat').once(data => { // Re-fetch to get the latest state
+            gun.get('helli5_v10_chat').once(data => {
                 const currentMessages = [];
                 for (const msgId in data) {
                     if (data.hasOwnProperty(msgId) && msgId !== ' ' && data[msgId]) {
@@ -356,11 +360,10 @@
                     for (let i = lastDisplayedIndex + 1; i < currentMessages.length; i++) {
                          addMessageElement(currentMessages[i]);
                     }
-                    lastMessageId = currentLastMessageId; // Update last message ID
+                    lastMessageId = currentLastMessageId;
                 }
             });
         });
-
     </script>
 </body>
 </html>
