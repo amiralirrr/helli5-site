@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helli 5 - Ultra Modern Blog & Chat</title>
+    <!-- کتابخانه Gun.js برای دیتابیس بدون تحریم -->
+    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+    <style>
+        :root {
+            --primary: #6c5ce7;
+            --secondary: #a29bfe;
+            --bg: #0f0c29;
+            --glass: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            background: linear-gradient(to right, #0f0c29, #302b63, #24243e);
+            color: white;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .main-container {
+            width: 100%;
+            max-width: 900px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .main-container { grid-template-columns: 1fr; }
+        }
+
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        h2 { border-bottom: 2px solid var(--primary); padding-bottom: 10px; font-size: 1.2rem; }
+
+        /* بخش چت */
+        #chat-box {
+            height: 350px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .message {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 8px 12px;
+            border-radius: 10px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .message b { color: var(--secondary); }
+
+        /* فیلدهای ورودی */
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 10px;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            background: var(--primary);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        button:hover { background: #5849d1; transform: translateY(-2px); }
+
+        /* بخش وبلاگ */
+        #posts-container {
+            height: 500px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .post-card {
+            background: rgba(108, 92, 231, 0.1);
+            padding: 15px;
+            border-radius: 15px;
+            border-right: 4px solid var(--primary);
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    
+    <!-- ستون اول: وبلاگ -->
+    <div class="glass-panel">
+        <h2>📝 وبلاگ نردی حلی ۵</h2>
+        <div id="blog-input-area">
+            <input type="text" id="post-title" placeholder="عنوان خبر...">
+            <textarea id="post-content" rows="3" placeholder="متن خبر را اینجا بنویس..."></textarea>
+            <button onclick="publishPost()">انتشار در کل شبکه</button>
+        </div>
+        <hr style="opacity: 0.2; margin: 20px 0;">
+        <div id="posts-container">
+            <!-- پست‌ها اینجا ظاهر می‌شوند -->
+        </div>
+    </div>
+
+    <!-- ستون دوم: چت -->
+    <div class="glass-panel">
+        <h2>💬 چت زنده (بدون سانسور)</h2>
+        <div id="chat-box"></div>
+        <input type="text" id="user-name" placeholder="اسم مستعار تو...">
+        <input type="text" id="chat-msg" placeholder="پیام...">
+        <button onclick="sendChat()">ارسال پیام</button>
+    </div>
+
+</div>
+
+<script>
+    // اتصال به شبکه غیرمتمرکز Gun (دیتابیس ابری بدون نیاز به اکانت)
+    const gun = Gun([
+        'https://gun-manhattan.herokuapp.com/gun',
+        'https://gun-test.herokuapp.com/gun'
+    ]);
+    
+    const blogNode = gun.get('helli5_v10_blog');
+    const chatNode = gun.get('helli5_v10_chat');
+
+    // --- منطق وبلاگ ---
+    function publishPost() {
+        const title = document.getElementById('post-title').value;
+        const content = document.getElementById('post-content').value;
+        if(title && content) {
+            blogNode.set({ title, content, time: Date.now() });
+            document.getElementById('post-title').value = '';
+            document.getElementById('post-content').value = '';
+        }
+    }
+
+    blogNode.map().once((data) => {
+        if(data && data.title) {
+            const container = document.getElementById('posts-container');
+            const card = document.createElement('div');
+            card.className = 'post-card';
+            card.innerHTML = `<h3>${data.title}</h3><p>${data.content}</p>`;
+            container.prepend(card);
+        }
+    });
+
+    // --- منطق چت ---
+    function sendChat() {
+        const name = document.getElementById('user-name').value || 'ناشناس';
+        const text = document.getElementById('chat-msg').value;
+        if(text) {
+            chatNode.set({ name, text, time: Date.now() });
+            document.getElementById('chat-msg').value = '';
+        }
+    }
+
+    chatNode.map().once((data) => {
+        if(data && data.text) {
+            const chatBox = document.getElementById('chat-box');
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'message';
+            msgDiv.innerHTML = `<b>${data.name}:</b> ${data.text}`;
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+    });
+</script>
+
+</body>
+</html>
