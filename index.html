@@ -201,10 +201,11 @@
         }
 
         function sendChat() {
-            if (isRateLimited()) {
-                alert("کمی آرام‌تر، امیر! باید کمی صبر کنی تا دوباره پیام بدی.");
-                return;
-            }
+            // Temporarily disabled rate limiting for testing purposes
+            // if (isRateLimited()) {
+            //     alert("کمی آرام‌تر، امیر! باید کمی صبر کنی تا دوباره پیام بدی.");
+            //     return;
+            // }
 
             const userNameInput = document.getElementById('user-name');
             const chatMsgInput = document.getElementById('chat-msg');
@@ -215,7 +216,7 @@
             if (text) {
                 chatNode.set({ name: name, text: text, time: Date.now() });
                 chatMsgInput.value = '';
-                lastMessageTimes.push(Date.now());
+                // lastMessageTimes.push(Date.now()); // Re-enable if rate limiting is desired
             } else {
                 alert("لطفاً پیامی برای ارسال بنویسید.");
             }
@@ -256,63 +257,99 @@
 
         // --- Display Posts and Chat Messages ---
 
-        // Display blog posts
-        let displayedPostIds = new Set(); // To keep track of posts already displayed
+        // Blog Posts Display Logic
+        const postsContainer = document.getElementById('posts-container');
+        let displayedPostIds = new Set(); // Track displayed post IDs
 
-        function displayBlogPosts() {
-            blogNode.map().once((post, id) => {
-                if (post && post.title && post.content && !displayedPostIds.has(id)) {
-                    const postsContainer = document.getElementById('posts-container');
-                    const postElement = document.createElement('div');
-                    postElement.className = 'post-card';
-                    postElement.innerHTML = `
-                        <h3>${post.title}</h3>
-                        <p>${post.content}</p>
-                        <small>ارسال شده در: ${new Date(post.time).toLocaleString('fa-IR')}</small>
-                    `;
-                    postsContainer.prepend(postElement);
-                    displayedPostIds.add(id); // Add the ID to the set
-                }
-            });
+        function addPostElement(post, id) {
+            if (!post || !post.title || !post.content || displayedPostIds.has(id)) {
+                return;
+            }
+            const postElement = document.createElement('div');
+            postElement.className = 'post-card';
+            postElement.innerHTML = `
+                <h3>${post.title}</h3>
+                <p>${post.content}</p>
+                <small>ارسال شده در: ${new Date(post.time).toLocaleString('fa-IR')}</small>
+            `;
+            postsContainer.prepend(postElement);
+            displayedPostIds.add(id);
         }
 
-        // Display chat messages
-        let lastMessageId = null; // To keep track of the last message displayed for efficient appending
+        // Initial fetch for existing posts
+        blogNode.map().once((post, id) => {
+            addPostElement(post, id);
+        });
 
-        function displayChatMessages() {
-            gun.get('helli5_v10_chat').once(data => {
-                const messages = [];
+        // Listener for new posts or updates
+        blogNode.on((postsData, key) => {
+            for (const id in postsData) {
+                if (postsData.hasOwnProperty(id) && id !== '_' && id !== ' ' && postsData[id]) {
+                    if (!displayedPostIds.has(id)) {
+                         addPostElement(postsData[id], id);
+                    }
+                }
+            }
+        });
+
+
+        // Chat Messages Display Logic
+        const chatBox = document.getElementById('chat-box');
+        let lastMessageId = null; // Track last displayed message ID
+
+        function addMessageElement(msg) {
+             if (!msg || !msg.text) {
+                 return;
+             }
+             const messageElement = document.createElement('div');
+             messageElement.className = 'message';
+             const senderName = msg.name && msg.name.trim() !== '' ? msg.name : 'ناشناس';
+             messageElement.innerHTML = `<b>${senderName}:</b> ${msg.text} <small>(${new Date(msg.time).toLocaleTimeString('fa-IR')})</small>`;
+             chatBox.appendChild(messageElement);
+             chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // Initial fetch for existing messages
+        gun.get('helli5_v10_chat').once(data => {
+            const messages = [];
+            for (const msgId in data) {
+                if (data.hasOwnProperty(msgId) && msgId !== ' ' && data[msgId]) {
+                    data[msgId].gunId = msgId;
+                    messages.push(data[msgId]);
+                }
+            }
+            messages.sort((a, b) => a.time - b.time);
+
+            messages.forEach(msg => {
+                addMessageElement(msg);
+                lastMessageId = msg.gunId; // Update after adding each message
+            });
+        });
+
+        // Listener for new messages
+        chatNode.on((newData, key) => {
+            gun.get('helli5_v10_chat').once(data => { // Re-fetch to get the latest state
+                const currentMessages = [];
                 for (const msgId in data) {
                     if (data.hasOwnProperty(msgId) && msgId !== ' ' && data[msgId]) {
-                        data[msgId].gunId = msgId; // Attach ID for tracking
-                        messages.push(data[msgId]);
+                        data[msgId].gunId = msgId;
+                        currentMessages.push(data[msgId]);
                     }
                 }
-                messages.sort((a, b) => a.time - b.time); // Sort by time
+                currentMessages.sort((a, b) => a.time - b.time);
 
-                const lastDisplayedIndex = lastMessageId ? messages.findIndex(msg => msg.gunId === lastMessageId) : -1;
+                const currentLastMessageId = currentMessages.length > 0 ? currentMessages[currentMessages.length - 1].gunId : null;
 
-                for (let i = lastDisplayedIndex + 1; i < messages.length; i++) {
-                    const msg = messages[i];
-                    if (msg && msg.text) {
-                        const messageElement = document.createElement('div');
-                        messageElement.className = 'message';
-                        const senderName = msg.name && msg.name.trim() !== '' ? msg.name : 'ناشناس';
-                        messageElement.innerHTML = `<b>${senderName}:</b> ${msg.text} <small>(${new Date(msg.time).toLocaleTimeString('fa-IR')})</small>`;
-                        chatBox.appendChild(messageElement);
-                        lastMessageId = msg.gunId; // Update last message ID
+                if (currentLastMessageId && currentLastMessageId !== lastMessageId) {
+                    const lastDisplayedIndex = lastMessageId ? currentMessages.findIndex(msg => msg.gunId === lastMessageId) : -1;
+
+                    for (let i = lastDisplayedIndex + 1; i < currentMessages.length; i++) {
+                         addMessageElement(currentMessages[i]);
                     }
+                    lastMessageId = currentLastMessageId; // Update last message ID
                 }
-                chatBox.scrollTop = chatBox.scrollHeight; // Auto-scroll
             });
-        }
-
-        // Initial display and setup listeners
-        displayBlogPosts();
-        blogNode.on(displayBlogPosts); // Listen for new blog posts
-
-        displayChatMessages();
-        chatNode.on(displayChatMessages); // Listen for new chat messages
+        });
 
     </script>
 </body>
