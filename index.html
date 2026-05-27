@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>پلتفرم حلی ۵</title>
+    <title>پلتفرم چت و وبلاگ حلی ۵</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <style>
         body {
@@ -184,7 +184,9 @@
     <script src="https://cdn.jsdelivr.net/npm/gun/lib/then.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/gun/sea.js"></script>
     <script>
-        const gun = Gun(['https://gun-manhattan.herokuapp.com/gun']); // Public Gun relay
+        // --- Gun Configuration ---
+        // Try different relays if one doesn't work well
+        const gun = Gun(['https://gun-relay.herokuapp.com/gun', 'https://gun-manhattan.herokuapp.com/gun']); 
         const blogNode = gun.get('helli5_v10_blog');
         const chatNode = gun.get('helli5_v10_chat');
 
