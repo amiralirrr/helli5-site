@@ -185,11 +185,21 @@
     <script src="https://cdn.jsdelivr.net/npm/gun/sea.js"></script>
     <script>
         // --- Gun Configuration ---
-        const gun = Gun(['https://gun-relay.herokuapp.com/gun', 'https://gun-manhattan.herokuapp.com/gun']);
+        const gun = Gun([
+            'https://gun-relay.herokuapp.com/gun',
+            'https://gun-manhattan.herokuapp.com/gun',
+            // Adding a few more potential public relay servers
+            'https://relay.gun.eco/gun', // Alternative relay server
+            'https://gundb.herokuapp.com/gun', // Another example server
+            'https://gun-relay-demo.herokuapp.com/gun' // Demo relay
+        ]);
+
         const blogNode = gun.get('helli5_v10_blog');
         const chatNode = gun.get('helli5_v10_chat');
 
         // --- Rate Limiting for Chat ---
+        // This part is commented out to ensure messaging is working first.
+        // Re-enable after confirming basic functionality.
         let lastMessageTimes = [];
         const MAX_MESSAGES = 3;
         const TIME_WINDOW = 10000; // 10 seconds
